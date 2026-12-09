@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Email Signature Setup</title>
   <style>
+    * {
+      box-sizing: border-box;
+    }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
       background: #f5f6f8;
@@ -30,6 +33,40 @@
       margin: 0 0 16px;
       line-height: 1.45;
     }
+    .lookup-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .lookup-input {
+      flex: 1 1 220px;
+      padding: 12px 14px;
+      font-size: 16px;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      outline: none;
+      background: #ffffff;
+      color: #111827;
+    }
+    .lookup-input:focus {
+      border-color: #0f6cbd;
+      box-shadow: 0 0 0 3px rgba(15, 108, 189, 0.14);
+    }
+    button.load-btn {
+      flex: 0 0 auto;
+      background: #1f2937;
+      color: #ffffff;
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.load-btn:active {
+      background: #111827;
+    }
     button.copy-btn {
       width: 100%;
       background: #0f6cbd;
@@ -44,6 +81,10 @@
     button.copy-btn:active {
       background: #0c5aa0;
     }
+    button.copy-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
     .status {
       margin-top: 10px;
       font-size: 14px;
@@ -52,12 +93,17 @@
       min-height: 20px;
     }
     .preview-box {
-      margin-top: 16px;
+      margin-top: 14px;
       padding: 16px;
       border: 1px solid #e5e7eb;
       border-radius: 10px;
       background: #ffffff;
       overflow-x: auto;
+    }
+    .placeholder {
+      color: #6b7280;
+      font-size: 14px;
+      line-height: 1.45;
     }
     ol.steps {
       margin: 18px 0 0;
@@ -72,20 +118,27 @@
     .warn {
       color: #b91c1c;
       font-size: 14px;
+      margin: 0 0 12px;
+      line-height: 1.4;
     }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>iPhone Outlook Signature Setup</h1>
-    <p class="sub">Tap the button below to copy your formatted HTML signature (including both logos), then paste it into Outlook for iOS.</p>
-    <button id="copyBtn" class="copy-btn" type="button">Tap to Copy Signature for iPhone Outlook</button>
+    <h1>Outlook Mobile Signature Setup</h1>
+    <p class="sub">Enter your firm email address to load your signature (including both logos), tap Copy, then paste it into Outlook on your iPhone or Android phone.</p>
+    <form id="lookupForm" class="lookup-form" novalidate>
+      <input id="emailInput" class="lookup-input" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Enter your firm email address" aria-label="Firm email address">
+      <button id="loadBtn" class="load-btn" type="submit">Load My Signature</button>
+    </form>
+    <div id="lookupError" class="warn" role="alert" style="display:none;"></div>
+    <button id="copyBtn" class="copy-btn" type="button" disabled>Tap to Copy Signature for iPhone / Android Outlook</button>
     <div id="status" class="status"></div>
-    <div id="preview" class="preview-box"></div>
+    <div id="preview" class="preview-box"><div class="placeholder">Enter your firm email address above and tap <strong>Load My Signature</strong>.</div></div>
     <ol class="steps">
-      <li>Open the <strong>Outlook</strong> app on your iPhone.</li>
+      <li>Open the <strong>Outlook</strong> app on your iPhone or Android phone.</li>
       <li>Tap your <strong>profile icon</strong> (top-left) &rarr; <strong>Settings</strong> (gear icon) &rarr; <strong>Signature</strong>.</li>
-      <li>Delete <em>"Get Outlook for iOS"</em>, tap inside the box &rarr; <strong>Paste</strong>, then tap the back arrow to save.</li>
+      <li>Delete <em>"Get Outlook for iOS"</em> / <em>"Get Outlook for Android"</em>, tap inside the box &rarr; <strong>Paste</strong>, then tap the back arrow to save.</li>
     </ol>
   </div>
 
@@ -93,6 +146,238 @@
     (function () {
       var LOGO_URL = "https://brian-spektorlaw.github.io/email-assets/assets/logo.png";
       var BADGES_URL = "https://brian-spektorlaw.github.io/email-assets/assets/badges.png";
+      var ENCRYPTED_ROSTER = {
+  "099bcd4430e4d1f9031c4081": "NfWy/mwLW4+KOaE0tGYc8608hXlOWgvqZabZTwUty7yz76rvhqQrt+PWQRQQRINWw/wb6qjYYmFke1/lAXkf/ASgELuLQHR3oVA9xp3yMuuPlPD0LV6rPmbtcIhUZXeYYc+ImKjjRHIlmPAqofhmfq5dGPjh+0U=",
+  "0ac38de3de50ee17041a081b": "5mFbcOBit7UVjVwBu5sF4+F87BK4hcvOXbLNCXLr8uWvexny84nNN2dxV6QcxFtzbXJWVrbyG7uHkx62+xHUct4Wc/loyaJP/QIuwFWHYARWUPLnBCp9hHYQITFGEneTMaBqpxYqEqUqw4reYsoB4oE=",
+  "11d6791bfb627bd87c232742": "QbiljzksyYovLtbZJR6AWxJLpL+d3SXoBmsH3ydZYhS1/sA+n2XHGC2azup5fhYuwQyQyO37bwIglcIGLntwRnkQ1oJyL7ld7Mr/YD4lGpP9JXNujoCAXVP6aNv5+Rk1x/sZlimzAnNd6/0Psjn1PCgLszLvrEjtv09ovLzbVmGy6Ts=",
+  "1717bc59391f273ae4261245": "pwDLXfoh6yv0ys+346qEA+Lsy3xDCdSjAJZRw0SJL5ps2l33tbAu9WhyRQ3QNJ8lM6v80aE4BdXlxu7eND9+s75IGSVdBhy3tMKwoUdiBFVanCq3NMyLCPQCsNiJo52xiMVzCKJDx7c=",
+  "1723473fd36fa865509c179f": "SOi6pwX5g5hHm4eenTKTi3PdO2J+jw9Ppfob0ecEzAXPOwDW/VIhwSq1SAW7NKFwTDoH9JVHmw6ZkmdB2cekMTF7lcH/RS6+z58eOZuTiJIeY76W0cogj6Pnwqe58C9UhNEQ5hJQ8/gWAnmqc1WAl9RyO39edqY=",
+  "1b81e3436f0e4090606b8824": "PtKfarjCCqYH59UYACN5jR/UJM/ZjIQ7QqMcOyNjsi0YdGNsjt+hObvA8FgukIEcNeBpRMJilQ7O1OS0PwQ6ynZC6IMAqHFnxVxRpMiqrYPwOOiTiWyvPV0+F3cblLRHCGaeK1pWmmHOAPATf6/bxmIJQQ7LMuk8J1DhT78vVHa0lzbFV+hY30I=",
+  "1bbf43110631ac048009e357": "4ct7YoX69i3KmAq4+g2ttGx+j94Rbse3nKIq9avDZcTeuNBvqgPRn5ms+lhmRDw8Y1HZpqaiST0Fnym30BaRd/tOsSkhj6QYzBx6PSrhxz2markhSTQvjsMKpmGbkATKXyRq7JkeiUoqVeWY4JiHfNflsLQfVA==",
+  "1c4d00a61b3ea02e30575fe6": "gbqEBczYak31Eb6U5ILO6jhNTW3z1lg5C2xCu+cELXjMTJ2ybIHh6e978OBNNrGLgbqTNhzAO/WPZNhwzrYpghbZ1y52a/c2amw9V8KHzTBDBi1dR6z+ANH6OznMzme8PXh0051sRkYX770=",
+  "1d16a3e882f960ad61ffe58c": "88wHVmQ7lxxEvABaTGELU/Q/RZwxeWbX2063Qbzb8bIktVNf1eWEmGMooY3J5U5T1lTdxttaE0MrBkXzDOV7995/iZa5MYutwDlpT3YWuH4u86fdMORA/S1KEJHrHKv0YZ/lZC908Gdq/c8SBrsQCs64CPYvg59R4uXNxJ8=",
+  "1e4452884cdd3c2aac45ebaa": "Qk5YRhd/F/B9lhpI3HpclMkG2RixrBRTDtPvqMCCqeCP2M0Pzy/bgp3HPB5qAIH/XboSxQcrJYfCioDMKuzE08p3RLdlGCu3ulvpDYt8cP5kbYioeFE5ddth8/UOs1+RsFhJcRpX",
+  "1f534e0d2d75fec6d35bad9a": "F0yRBOdyEPKY3y6SCZUfPQldTsIlOpyIy+EQ3h0C3VDoYuLmYcSfXTvzTLfoxtp5avNq1JJyKYLJK53ub7vVEdjP1B2uTQG/UtKQGVpx9zvou0NV+tCQRmgK/xJMzmS+BQIWsZojQ6ZgIYhTUzLwY9OAAimVkEcMDBY=",
+  "21d96a26cac5fbcad238e5c7": "jlKy0GsIBD31I/wHgl26I1WeI6D0ufqh+hO0kaA+P+0M9/EXkFxogoL2h0x8HGfF1ysqKRyyVCnOYH/rILQ/rw6lNh5eKdZ3f0UDjsaNRq2IPSn9NRbWEn5dLv5ghNsoWc2pRg0Ordc5lUhSnP5gw4T/Rz1xbwz6dw==",
+  "2299e8e29342510a851c05c1": "+cxmXB2ebNYuohGXFBlmaMFLU1YaPlWKPTByzvdR46nDYYzG1Ga3sdKlIgudA+D3vvklZWMZJogB4yiPAdJ/iplDvSuA+xHaYGwlv6pjbYxrNE+lDgb3iXW1xddz626LvJtLJjJ+mfxnJvs9tPTq+vuj6krhT2Q=",
+  "28320c5a62580b4dbcdf77a4": "oQIe/bnfXk7vuN/Q3fmHYoRneVzFB2o/UPV00eDXY5lMMoU9U1GNCZBB5afpWH7FQ2BFpFAGBx/p7k4toAaWpNFdaWtfzP6m1rVqZ1m0J7o/flQcPpa2T9g+FV0Jw3vwR89JGQ==",
+  "2b8a875557c35ca3d89779cf": "XdEeqgdnPex7hdgfac37widKV0Y5BPBV4dm7i/WC03pIioTFfPmpionu3/D8G0ccXz2kWAnrIolvqNr5gp9yhsINycZAPkqgc1NX4MMhyo51zFh02tq0cbnTXdQx4CFDoo4=",
+  "2bfd4dfed7ed8c941f6326df": "YWnOw+6R55bW82HWCB9XAzUqybQE2K8SaRy/y0i6kwIdXtDilyMxAEveeWvcNnEYXeodAE7YkV+qWTJknUKojaqeMk2llY8AU5IBjHlLPfqmNFwJrq+XXzuW6iNLpCJl+/TmA2NzzB93ZaxVUiXc",
+  "2dd9e607274ed7821f3a3dda": "TT14uwEOHJRnVoqQZ0sawRqrk7A8Y7HNAb+F3mnrcvbmmQjT1yAqkLQgz8Lwcc5PoWcL5KgHgud/zax12vyOUGb2Aaudn+8282B034SCTOqZVutEAaPlsBfzOGIwSGDyyEvHhCiNgrr+NGqd6Do56JmRBtoDUgw0Z3Ix",
+  "30ce96974b00671870a1cd81": "4m1p9+XZ/GgEba1KeUHXDE9Rh4pvVb4QUNqAv8v5nmjSZfDv0tyZjBZDaGYP1+ZuRUjJYQxwPDARyfE3ErFPySxXZSxUDcge7y1Rb30jpLJF+B0/IPWneDLdHydCVhi+WgYELirOFA==",
+  "31ebf0dacfded5e53e6b7f1b": "JFZQ0oAYGlBy7ZDiac7dJjNgSbdQIFC0U7j1j5TpVL5TH9nvpXBlIbV3ZydXUmBt2pu//jnIHwuS+f+PDKUkvs+t01G+cgttIgI3kC+/D3suXl+4/ozOogGMqL9G9kF1FiBdEUmkS1w8UkEitLGdW6xlRAErjv+Qo6k=",
+  "36ab49d2556b4a1327737850": "YRapvCETYjUcQIm+5axGCB36+m4Mn02zXElZAb2gR2LwKY+wnDYnos4tJbeb4vQsQzXriD78KRmIPpsmk96WAwh4lVA8mDzLGIwj2S+4ZRrz8NwWR1U5BbcF5p54+O2J6VDtqumaE9o=",
+  "40e6b09f6310dc69163e9bfb": "WNUnParZ1SZGTfwn96kiges4JZs8ZC6fpIDyFj51pP/QYhERslrxh7L7gaUOQig51RtIfnxS6ixlM4PTm27x07xK1cDFtzxMYroUweCHp7rV+YiFZ1Z908US0fOJBoU+TeY4t+2dchwnBFN1SkPIY9f/I6e0Ar8vu61eSHd42pF+lQ==",
+  "411368504c63b6d3d6313fc4": "xY0dmrzRWYRb4Ph2e1xgVvP/pzNB8VeJAOzDqwNNh20MkaSVGxZDsW/qc7aU0SvAoPYkH12RlX2dmjY9nX06LE/adWaaLQEZVSA3pOaIRdn8NpApg/PwtqMNsUqzPze43VENqu9tJrMdiFeW",
+  "441c18c2ea2bc8d402f7a9c8": "6GSKQ9cWYEeyYVKgh9OulBv/ajDkVzKdg75H7dity+DTE+MoZ1kFjmlGj7o7+svoF3sg0ZugSHplh1xjXUGPEmIgx2A8DfxyREOq2b5ha7G5K7OqxlZyQ4bUTN7xJolUjD6tP8T7TpTY/glJMdEf6aVFI5yA",
+  "476d1b38098c246f3aedb559": "/i+2FxfdcCOrYwIY397/iK1yv249NsqLcoIY6pY5G6wTbDOBUG1J9YjSBImHCOLhit8ptxXyiKCyxaqthR4/SHvQTd76/N7gUDSMMx/JuY95ziY2E74SAQADeRY+cMejp6qLtTcoiXBBIvjB5sbMwbnUG9Gfew==",
+  "4ad3f6ee321207cfc921ad93": "tpd3r7PNTUMtKt9q8MzTcWQFij7ZRrL/O0gtSE5QOdxJm7mnkPKttH+8dGPA3orSvOmZ5ve6w5zIllbh6ynoD5RaDZIzYgdNT1qqQAH1Id3tv0aH5FObEaa7wyWUDff3BUxb0zYywOWBXg/Qy1Txs7J0IMC2tT/pm9JbLk8=",
+  "4c1e0afad4f06338ae95ca14": "Wo7kucIUppe7Jo8kM4DYRwgaTRINWBhEwYUGUqLnNhEOPbiuyJeIJ5nXW3DFsKGVpUhjid+8PZY8NdaHEIolgiEa1bqy8KeuVj+tv+pqE05WElQF7JKyXN4KXiZOOfelnttOQw==",
+  "4c93265620fad34384d72380": "rWLGAA959x/X84MgCdXCLfMCjKFihaq848K0Pu0RS7nStTtT3OuX2yNnSX0V9epJ/7VupImHxpJ+suDk+OMtYD412mVMInD3REN8jhZefkRGF/SyCF554P9AwTLYD4XaJJtHH3hTrvir088PkcYTG6eM",
+  "4d10d37b815cf21f725a81bd": "pHJLB2L4CZpKmy+yjAqMT1FRmm9X7nIdj0OkEJh5fV89OXHNYZGUYswfL3ANNMNXYLfUZhjoz7uwQ6WkA7o+l+6XjQI//wqHnpru7JV6S8I7bzMQjsESwc8NdxC8",
+  "4e43686bccdcccd4bce7260f": "JFjy5EPoXexdmvtvjO+wDg0+9/8R/BXfRYUjVD0SwsB922SlVsOyb8y4Xj1PhQMJGdqKxrUJNxP+DyDnfD9E+Ckkd+ZHRMywzG379TkgyCRM5XN2y7tdwE+cvZYU36+zvocJG2A7I0YnsndguPfrJVZGNGzbRC66qRAzjSAAZN0YDPUDqfRNWgm/Z8YJAA==",
+  "5619982b230fd9e00b057247": "Nj17gz3a59GpRRVyays/QYHFC0T8ZHCP7enaLR0FCP8rfC6+RkWUDxIS3Gpji+kREuubhoi21f6zs5S7/5XId2bVUyrNwh3MClHFzAVfq2S2//Mbt8vRmQ3FJofJaiQQL0W432Vec8c=",
+  "606af5b044ec7392719743d9": "RVEQi+F08HrYqs5uuDlgxDMLLCFhMz/T1rapFK3c21c7KljzXSI5tfORUy44wzdImWsPKhCis3o+8WMn1yZyqJszwggsKHdvZVR1yh1NmGdRHCM+JfJ28dXbl5i550Am/KXg/3yBiwGseCGJNMwyqUxG6LFhsHU/1E53C93XaRa6ug==",
+  "616d755241f1687f6e8493ea": "eyr/fWa52f2f1uY1BqAKZ2vo6tAI8KXdT2378DfWWKR7D9THnVwYyBpP0AuNw8JEpblRzz3LkytGbmaMPVPyPWkLteXqvEWwhnQ9KXawx4jsyfdLqys+ByoI/Un+U8YyWP2dqEmAwa5+9AQNIs0ISL0KANpF",
+  "62554778ad749f3343853632": "DJIciDxvQFe1pR8V5QR/fXWAFAPAiMfgOs8rxKvkbsZwk/+3cATKU5jGffu+NOVd51lsfNbYAkD8ejey321NLA8KBu5fYO0yviRq2Z/XDvt/iJNKenP92oP2ZzBj2Cj4a4tKkQ==",
+  "6536dc81e4303a5aa85a1966": "dVx6UAFvWzGMMufgYNypwfryRogGmqW3GMzcU0vKaHCgBeVj6J2Nc3EN11MNoy0vWzYjM5fkQvB4QKJJws++u6c/o2l9GJ7j2OBlTUD+rKfUPIKKLPVOZ23b+QxNX6UKRuLcozKrM0VSYmSGxrCw3g==",
+  "65bf9e8e94461daff89678f5": "JBrCkN2edHtbI+VfCWGAHTX4PP2xSA7K1Mx0iBCmfNUm9GbaqWRwDhs+xUedXab9JnMrHbFSRe03JeBa3CVHxPQNyjnGh2uAnPQYexiXxPOS4zy5bng3MqJgk2xCFFL4boLV2qETRzyD3IX/tn/vzq3FKLwHo1uPHIoaTA==",
+  "6fad91d0cbcede208e8cf47f": "qF0tRawg/bjceONsH7rH8CoF1moxETLBJYq8U5T59wvRqLqwO8JW8EKbO4hrCDnbGiQ7g/in4gUBmZmjY+3sf20CE3EB+4UGYLAkFag03XaOoyt9VxRmWRGT/lc9nd1wSWwAj5Naf4OQhuwgnLOReoZBSUNZmrRQg89rMFEBsw==",
+  "74afe383091aabb6971c511c": "R6QCOInETzyb6JkreWU6pzPeHZNB/md/zKtazzTStJL7jAE4scPW4bdnAO7oC6nzPJkeSbWfdD1dbIKqQMIjFqfIoeC+kdvJcCda4YB5h2Ba+IEOyXZBMDB0g07QNqoCEplOd9iLBYUp+laWbH/0G70Bbf1bINVMaw==",
+  "757b2bdbcd3c5083c9e80ebb": "yBKVYKyR6S+ng1GajtDpQyFB515y6J2U/pOzXaD1WhXVRYCY2N5LEntZ74m7DAPrlwDbNVflpqJ/oPwQMqwbVs6NfFc34N/uHYl+9VFiC9rxqwFRnBft/sUWwgTubjWhKt9dX1DWQYhvuSsnGw==",
+  "7909f6dace8764d73881383e": "YPMLLm/jDi8XFrSLUT9fL2ZoDs3uxY+/fjrxG/cNUr4kwd6Kr8xPppCpUpOTXPPblmw9nOUYvNjP+//u2hQ8UQQ7pIvn4Hew+SJHNoJQbuWg2zDnP27E1vXT9QamhcUdwLsBw5StQ7jo8/7VhJv9GsQZszQTeo0I4mYwXxFT",
+  "7cf4434513db2cb7c471ea1e": "WXBh9qb8fRXPhMQxjC9kC2B/W51LwB0B1fFXcdT2QuCOJbi0QCedFB43f02MF8MzEgRDa/rxOeeF3+TiuQx7kXkfhupoAAjK/gtmLBdPyw5dMACeoGuXyJQmVSwdAdkvBZnmZ4NIooVtpJOpPGzsattmTWaqdwsV22z7IXB+nA==",
+  "7e12311ea138679e049f2563": "BhnZtqTVxtHGGZji7kPvcxxfjatHGPzT7yLRHBMKXKoXnEViMwfXEy7kHBlu8hqG7Ra4Yg/yAGS/2OEoV511uNI1ZIV/wV3Pbv27/HBWxq0iOOmmmvGqqh+4mNGa+U3NZMPgxw==",
+  "8109f6156b9585d4ef3e130a": "UbE0biNktpICfD0x0FCObvc/u3nLvx7u0OuMp6/ImU+IgIAj2mNAbEoKJoT4IkUuUz8WsaR1a39NGnPim8sK0dYGlQD1Si2u2dc2DRW1qNAqMv1nBVyi4MjF+dGMpffyG5+s/xB2zl86hjCWXg==",
+  "83d7ddb6bb04ad371f56b8d1": "+Tt/cQm0J8iPa5gfPzvbnZnvEERa65hDpEF1i2mcSb7r+MxMZ2fYxOhEGbKorbsXinrPJx8pghxFj5gxuPQrqDVEjAh7zOgliAGRTzOp2cbJJTPZy/kR4i+W1g4tDU4QbmA4YOP8qF2PxCtTBWCqJGrOqeA1gdENxkr0",
+  "8660d5fe7793d1dae984f2be": "uS6v8ZE4rHG9MFAoq6NlEFCWW3yoJoQc/aPOA4RMKXPJtA2zt7d1linvG1aRC+eoogth8+/JnIdOsdQ0P/pHxQsiW9IrZNDrnDghQiF1HB+/O3Iw2HnYk/sPEJpFEi8Ih4Og3O1CeObhlPvUOotr",
+  "879cf94d108aced6cdbdbd2c": "dA3oNEN0HQuiM+wblPa+5TVdwpMML/u/rD+K2OZ1It1PJjc+wsAe3Teao3md/mIhom5Bixf5OA44JNpJVpTQB96128tyGBgLw32qNard8g2MVsq9KAGRNFDueyIbnNqPBVYNP0To61pFxFS2Cft6JISU",
+  "8ad59238ec6234601f3bee6d": "Ey6W5vR/vkBOTGvEnXVb7MDYbrSHjWGBmgDoE1WMquG4SW5xWTgeLofCYaJ5u0GBrWYa4BFLUdSsHmvlSLtWNN2oz6WlubUbyWGvhRpJ2KFeEaZfrqEzS88PQwx5lg==",
+  "8c6dd717d44626ff229fdc09": "qIwx9wA0+LF+sZIYDtEp5EQ9mK1dmrF6YAFgkxVXYEg5lA2JrAuMIDyuX7gSdd0JkijJ7hXwniAOvBA2qGIYT6ddPmnkzjqg5EWPOisKrDMikcFalKVrLofHKiVDWUCVwN2iFPaTAQ5/y12C2pJNeg55Dcu/J67MdaH87Q==",
+  "92a37ed0383c0a4816843b9d": "nFiG/W9wKuIVb5MBiem7mx81Lbc6ma+sX/UVrg4uCSTL+OenAu4QVUd9J4KG99wxd6n07wqQu2xj0NzRbfA70AVsh/7NFjBGPkZBQK7pRF5ZqPwN2AGT9vIOvD2vbQTPS7HiglR+kxS4dX8XTUjfrXxS",
+  "97e9f3e5ce2c0945440ee05b": "wTNVPtugVIpVyLuHgbGZqUk0EQvpCBY6exWLOoJ2k45bPyhcdlG9kjVJDOWayk6Joca3OWfks/rIRjNnprnCF0EeC31zwcXCF9FukBExzkrH5uBlOiYKs7qo15nH2y2FxAIFkVPmEVwgd89oAcm2c3xx/ZgVC8VR",
+  "98ae831d98576f9470c8b610": "owMJthHNTiwMh80U0n7wtdt6us+ZB1x2CCL1Zic51aJYhmC+C10pEoZQD6GzFov+11NeSoFKyjVmCWXAaNFDGQGFtBfrCe1hW0NjZ0S3DvB21+qIS+UyUp/3e28DQwDJZbA+iFxqu/HmiT9kr1V5vbdfrw==",
+  "995ceb7182692cbf475447a3": "AOPhiOYVk7g+0tIJMdd6Pt6g6FgJJ5VPzPsEl+7SjTiJfGG9GuR6niHkvx3MPQM+LYlh9WHJrk5LKqt4NCHqDogp3U0U72oHavfjvM4Wzo5UqBLu4dRHEUTzIRuCpkImVeZ4zFvWfGXBUpPUUVqraWI3N3aLUHqtB1kgUg==",
+  "9c8a77d1d92571d3c30f0e07": "j5bv1es4ohBBgx+S5Et2/+6lujfoPgnlHL05Ijh9qnkfQPq/QUtM0F++yyuYNohvhFIHAbEwJ+8TPz1SaIdIWLHFkTbloLJsiLSQxqmQWJzhX/+60msp+pBPDYdhZmglGMQRMs931XVVSFjavkO6BhgR0bGxSX7ZwpYCWmlb",
+  "9cce49ca6da6090cab129edd": "7rBrDjVyen64JOCyhTNAYI1DdLJRRSM+oDTNzSGOzrR6SKm9ud2YY79EdozRETPY3vdJsmhA36hCOsl5KDDZh2irQEquIL8BMNAUwPIoGkknxQMEXeAAXqxJ6Jz59TfLRgNWaLYabpt2SAtncLGFfzvnF09yiucYsMKHAy7IfITDBw==",
+  "a591989676b7dead114d688e": "cAPDi4zIJjDklfHV7igs0kXHCYnC+VS3wIp9k30KTqCUbSvZOB9A7an8UfYSByKVbP8NU1ZmeblvVT7HrocIwPagpY76WaU5BNQi4LmANtSS3nE3JcyTShQhnVHhCXO6BhCeZv4D",
+  "a8afea473853122be88f596e": "y4s20vuNUKJX8+3upkSQ5ShrfASHAcJfnW7dK7orprDdvyX4fWHKmDjoXgpeCqDpBwBBpxGO8n/nreSawA9F4cD3DCZWJtcm/ux9AvvUvHfuYM6iO1I4LM+3qZXjYDFrlcBP1m/mNzTbnun0uWIpvm5G2EGaL63bFlxNHUjQ",
+  "af17f18d5957b146cf41aff5": "5etVg8m2eTbWTNB+5ASagNGWonXhJtnHhJbay30fjv2ImXqwBPHa2dJ6va/dlGpnZ721+wXFr6SG2PVJQsP47HVo5yLAusX1qPxUI+0v6iQicYGX26wGYYhlD/io151Z2Zt2IPF2l/qSpYyky6SA9qHGxY72SxUI",
+  "af4eb8fba0b8c6a54a5118b7": "7E8EsVIt5e9Z7gOBvl5Gy+KN79wmo90hHt69WYaGzgOAmtO71J+V6HcJsWp9osuTw4J9qavGqlQBm46af7lyp6Mb20h//71N3nB13Y7nea/8Mbo0ve6mmHkgO2C4R5jjNFsvdcgDObpOr+yHSKHn2Z5bcxr7+U6nV2txW5I=",
+  "b214e63fdadb7127fd13f6cd": "vhT3LwJjTJOmd4IPPYFpDgT3T32Ht+0kwbFgpKV+BAFEHYiyYIyGFeg3GdrFVD8Ay/f0+iyEFx4OJh9blpkXklSf3Xyb3USOEYWmm19v8jmNDULuxmobQu8wo6gqA3Kin3jKFRMAgQKdbfTFZ4zaeIpqj4+U",
+  "b756de57f4e63a094edf5914": "ltKzossVYlmfPSa5BoygBdzGYDsNGVksE00u0pmhXEgsgAKh1XMVdPwiuP8+qWKhPAlcnx7TlfDJBQXZigbeRLVqq3j3NjqbbJrPYihRXJsO20wNVoHc/57DrQVPBaJFa0XIiLrpsBbEKZSRHgc=",
+  "bc3dac27359779f94d592f96": "rGWgLA6VQ+eHyRmcYDmc270yXmDhqqSvtLGP6zhW8tR7wSNLs5YvgM6u5aguCa+A+GmpRTxBsUR4nzkWL/lNwq2+q/Y+i246FV0ul4eKuvOeVU4rOmoXDp6jctKcSWS/bpPhIYWVTXfCwSw4G7weoA==",
+  "be03c19606e0ec472c1b08b4": "GQRaL+3F+MQ2J/phHTVC2AKvyRPkUH7HJX6mkaQ4/OYZr2WkjLNecxiWkZdY/GgUjSEgeU+VAgveylJWVYPl+EDP5LfDmUeM+gBr+vEqP5+5TbyXOmTcKYj+DpkbVMr+h9dZEf4FuYS9D1Ndzg9dhmlx",
+  "c31c10ff15ac8d2119843c1d": "hVqjrOmad7jQaZAuhxYYO7pPpq02b90hGuBLWdO0oK99F3QzBd3qg4HxWvGoBUULgVw6yM0VAl6uvstb4Ui2U4pax0yeft03UUrm8ZDGdunCrtidYI9j2C7xQIWvudfCvB1WDYqEL0a6/wuqn73JfRXo94REwdh/Qo20G5Y1UFu7JBe2Pw==",
+  "c3ac26d4d800ffbc3c0feeca": "kn8lYYTxQxqj4xpSmgKJajffP+5/klKbRCJJcw5ySa9nADTuG6RhMjrd5LDgFprdWM0No+unSIDup+7BQD7zWJv6UiNB9ZthFt6G5A8UNq1MkQVRLcOk80BMQXIbNVPrwGt6cTMF0/9p0CGwmHGW9sjhYN3gagJhzGipfZs=",
+  "c731fefdb2e541745efdab18": "S7AWw0/frsvCo0NFz1ZswrICblOK6tOKovxR2XOlfsTtZsnHIG/Cv2dmqMORSQhnj2Ip1MLnXD7/A+YzYjoyYQ0vi29Xrdw/HZJjaMHHVWe/IzJn4WtdKzfBdhhQ0To=",
+  "c79635ebd806c9fa87096338": "jnb5/6Z/lnVt05HDOcBHwQMmR2Fp+jll3xA1Xme4g9RFKlFLfI0t9q0OaTIqsQGvPnQiTbQjaQLNZ2qbW0cJkkj7yGWg/fI/A4fcgIBw9mCzoSaV4XvhME4sqrk0CN+Qk2SQXYVS9zKGtxaGl7rVm1cwj1pjXo/xFJPqFN1VAkzj",
+  "ca17bb39d2ee3a9a81bee582": "pCiB5kXbDjBzAiZ8dvAj+V0Dqtn4q8fpbkRBGwSWOdpHhi6HNlBtyuOTkXSlGNwq5MMH1BAPlFLzGKVHsy4GEGnZLYwtahrcX4ONCqcApX9LZAlG5P0oSd81GOzdi0PD6orL0RDU5W7WWLI1F/E=",
+  "ccc8ad3b597d638aa4c0e86b": "dc09920cUu9tJAiUHBruFOAK7Fb+YKVhyf1XiOR2/ICKJ75Uzp9J9adk0f9srGbTq7sVSjWOC+Pdi6ondq/emWZnWyr5AterVcicfXe4Xq27mV+MbfsNkmSSkYnMdFMa8xrdy41xdIgs0XNXtPXKl2NYhpYPKmOrAQQ=",
+  "d93aa4f6837f068f7e649ee5": "gHGmUy0ZnwOWcOSKI+4JpKIx3z8Ujo/aeoWtK+VgnZ0ys46OYQZdueernqJWGRMO2S5+dR9FVX5TDIqwrs6f2yTNcX+A9c6wlm4Bj6awKTeSoWtQNKKsn/ayuwFxKgHmQnExcr1X/Aeg/uCqXGo=",
+  "d9e58b794ed9881fec9b6da7": "umjKXKfe1QEQvwORxntjWyIBjM8J2q/mZzWB+S9tdubPXyq0nGrGzOhg8dzk0uDljj2cB2iOziT4K7vNdDJU+MfAMndQMqYhUiGtVs+As8NCpigvJGqbUNVNQKpEPk1NcBiaPXGE5qE=",
+  "da6637fa798267ca8ca81578": "AQImn7a7eDwAG98g25ah4lEABxDxGTLGkpVyQ4vtrBnygNxWrk70FhTq53lqlaGQ2nX90qp5UPZa+/er8A2uwhRSlbHg69ZRFf2vlNiYWftkDJhopSduScKhZRs6K148Wg==",
+  "dd7a50e4b5b229e901f2f2f3": "+Lcg3usnbav3ONov9Ruw+hGe2VDXJNSvUBQ/LHvD4+9qcglTgPASZHwfMvlNBjYQU28qOJtxwyROiOmmRHAIInplO4xekto1xc7dUOkontw5drovKarAnnQw7XjIoeCuHyU9F2AFQv8Z8nM=",
+  "de8e5d73348e4f8c34775db0": "vZR8PJ6pg/g0QIVozLt20wnpio7aLqMCui3X54v+KajbYl8wz8IxYhcW807uIGDNYCYpHNIH5XplWgiDQeFQ6ZfoQfTTdLhcomwcFHZ5bXFfE4VXx8rtSdtKbn7JU0/BjslJziii",
+  "e495cc57bacfb3363788b9c3": "h+twrzwrpQGabM10dUMThxi9ADHjM+x6MjGmZhfHOmR52yL/vMp32WZ3ysRfUUj5GH0x02QcblT+CrTFjq060+7uHWZRx1qM/c1VMIe+8L+dBMTCb0Xor+6t8dnCcp3LlCoA+LS5ZkG9toIyoGxpnQiPJLA=",
+  "e85e5db5b2d9e13e5d80230c": "xXBIydsjBfjWo1jeHFycYTrGDz7pEHhR9zpAHHzXJOlNakB7AFjheKhVCmVpM+0J6mniN7YLh/OWOMVzR6vrxtUxJPme5iWuL24HndlAoo/zNKdw0i+NozjV47NYK8Oy6uwqTCpSdkK9heWoMAfNJzPi8+ra3NIAdjV/vfxLEfTh0WaY7Vvz",
+  "e879ea1420de4b04a82f2d46": "siULw4H1Mn5tidahcvN2XKF1aHBqWVGfyiBl8DgKKmW0PpdwTeneqxoXJKHBWwF2j0jhcFgl8IL1FyCL1LA4CNpxi35aRLQ2sXSZEXZrst9EBpGXqIvddeM4/jAFwnqzu4DKyfrP7XPupTzVKQvdcSJPTwMl",
+  "eb590438c8e949a4e0627ddf": "D3LbtCLilPzhpowOlCOdlOKgfyGsKt6bjRsYysVLiwh3FOAyob/hR0uq34bSs8fpA+zTjqlw9lQ5fOP9BQZU3pcSgg90d4/huFYiASjFcuwN8A9zzhPn6VGVnQT2eXvs",
+  "f50ff1dec9e7392f9c707bf4": "asz3L1Rml5EOX2yCApSFaflcvA2fuX9O0PbvZ4+uqUFBdkXM2DVfqjqigHUmY+i0e8UtOplq9rpL/5bNJGNLdJDGZ4Q8ZXuDXSvfnv6Z5sjWOv6Wg/3ZtuAlkobyvfXEQUjNLGtW2ac/kMBkPIGAt0PAfcD+OdJ/M/7ygKc=",
+  "fcb08559282ac6d1977e0b59": "ApIoTc6LT2QDAFgMg39NHvs0IwVYewcg0BPLZ94x+lAVhefRVuF/6dO5voXAiRw17YDJyAuVlABGKnWACBCn7LUeL4U314Oo4u0yZVLuRhfUunkrvVj8qUHfdpW80Pjb1qb95MSmgcBmtgWuUKwkb1UvRV0w7CCUX6dA4w=="
+};
+
+      function utf8Bytes(str) {
+        var out = [];
+        for (var i = 0; i < str.length; i++) {
+          var c = str.charCodeAt(i);
+          if (c < 0x80) {
+            out.push(c);
+          } else if (c < 0x800) {
+            out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+          } else if ((c & 0xfc00) === 0xd800 && i + 1 < str.length) {
+            var c2 = str.charCodeAt(++i);
+            var cp = 0x10000 + (((c & 0x3ff) << 10) | (c2 & 0x3ff));
+            out.push(
+              0xf0 | (cp >> 18),
+              0x80 | ((cp >> 12) & 0x3f),
+              0x80 | ((cp >> 6) & 0x3f),
+              0x80 | (cp & 0x3f)
+            );
+          } else {
+            out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+          }
+        }
+        return out;
+      }
+
+      function bytesToUtf8(bytes) {
+        var s = "";
+        var i = 0;
+        while (i < bytes.length) {
+          var b1 = bytes[i++];
+          if (b1 < 0x80) {
+            s += String.fromCharCode(b1);
+          } else if (b1 < 0xe0) {
+            var b2 = bytes[i++];
+            s += String.fromCharCode(((b1 & 0x1f) << 6) | (b2 & 0x3f));
+          } else if (b1 < 0xf0) {
+            var b2 = bytes[i++];
+            var b3 = bytes[i++];
+            s += String.fromCharCode(((b1 & 0x0f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f));
+          } else {
+            var b2 = bytes[i++];
+            var b3 = bytes[i++];
+            var b4 = bytes[i++];
+            var cp = (((b1 & 0x07) << 18) | ((b2 & 0x3f) << 12) | ((b3 & 0x3f) << 6) | (b4 & 0x3f)) - 0x10000;
+            s += String.fromCharCode(0xd800 + (cp >> 10), 0xdc00 + (cp & 0x3ff));
+          }
+        }
+        return s;
+      }
+
+      function sha256Bytes(str) {
+        var K = [
+          0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+          0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+          0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+          0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+          0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+          0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+          0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+          0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+        ];
+        var msg = utf8Bytes(str);
+        var bitLen = msg.length * 8;
+        msg.push(0x80);
+        while ((msg.length % 64) !== 56) msg.push(0);
+        var hi = Math.floor(bitLen / 0x100000000);
+        var lo = bitLen >>> 0;
+        msg.push((hi >>> 24) & 0xff, (hi >>> 16) & 0xff, (hi >>> 8) & 0xff, hi & 0xff);
+        msg.push((lo >>> 24) & 0xff, (lo >>> 16) & 0xff, (lo >>> 8) & 0xff, lo & 0xff);
+
+        var h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+        var h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+        var w = new Array(64);
+        function rotr(n, x) { return (x >>> n) | (x << (32 - n)); }
+
+        for (var i = 0; i < msg.length; i += 64) {
+          for (var t = 0; t < 16; t++) {
+            w[t] = ((msg[i + t * 4] << 24) | (msg[i + t * 4 + 1] << 16) | (msg[i + t * 4 + 2] << 8) | msg[i + t * 4 + 3]) >>> 0;
+          }
+          for (var t2 = 16; t2 < 64; t2++) {
+            var s0 = rotr(7, w[t2 - 15]) ^ rotr(18, w[t2 - 15]) ^ (w[t2 - 15] >>> 3);
+            var s1 = rotr(17, w[t2 - 2]) ^ rotr(19, w[t2 - 2]) ^ (w[t2 - 2] >>> 10);
+            w[t2] = (w[t2 - 16] + s0 + w[t2 - 7] + s1) >>> 0;
+          }
+          var a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+          for (var t3 = 0; t3 < 64; t3++) {
+            var S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+            var ch = (e & f) ^ ((~e) & g);
+            var temp1 = (h + S1 + ch + K[t3] + w[t3]) >>> 0;
+            var S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+            var maj = (a & b) ^ (a & c) ^ (b & c);
+            var temp2 = (S0 + maj) >>> 0;
+            h = g; g = f; f = e; e = (d + temp1) >>> 0;
+            d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+          }
+          h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+          h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+        }
+        var words = [h0, h1, h2, h3, h4, h5, h6, h7];
+        var out = [];
+        for (var j = 0; j < 8; j++) {
+          out.push((words[j] >>> 24) & 0xff, (words[j] >>> 16) & 0xff, (words[j] >>> 8) & 0xff, words[j] & 0xff);
+        }
+        return out;
+      }
+
+      function bytesToHex(bytes) {
+        var hex = "";
+        for (var i = 0; i < bytes.length; i++) {
+          hex += (bytes[i] < 16 ? "0" : "") + bytes[i].toString(16);
+        }
+        return hex;
+      }
+
+      function b64DecodeBytes(b64) {
+        var alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        var clean = b64.replace(/[^A-Za-z0-9+/=]/g, "");
+        var out = [];
+        for (var i = 0; i < clean.length; i += 4) {
+          var c1 = alphabet.indexOf(clean[i]);
+          var c2 = alphabet.indexOf(clean[i + 1]);
+          var c3 = clean[i + 2] === "=" ? -1 : alphabet.indexOf(clean[i + 2]);
+          var c4 = clean[i + 3] === "=" ? -1 : alphabet.indexOf(clean[i + 3]);
+          out.push((c1 << 2) | (c2 >> 4));
+          if (c3 >= 0) out.push(((c2 & 15) << 4) | (c3 >> 2));
+          if (c4 >= 0) out.push(((c3 & 3) << 6) | c4);
+        }
+        return out;
+      }
+
+      function findEmployee(emailAddress) {
+        if (!emailAddress) return null;
+        var lower = String(emailAddress).trim().toLowerCase();
+        var key = bytesToHex(sha256Bytes("spektor-k:" + lower)).slice(0, 24);
+        var enc = ENCRYPTED_ROSTER[key];
+        if (!enc) return null;
+        var cipher = b64DecodeBytes(enc);
+        var stream = [];
+        var blockIdx = 0;
+        while (stream.length < cipher.length) {
+          var block = sha256Bytes("spektor-s:" + blockIdx + ":" + lower);
+          for (var j = 0; j < block.length; j++) stream.push(block[j]);
+          blockIdx++;
+        }
+        var plain = new Array(cipher.length);
+        for (var i = 0; i < cipher.length; i++) plain[i] = cipher[i] ^ stream[i];
+        try {
+          return JSON.parse(bytesToUtf8(plain));
+        } catch (_e) {
+          return null;
+        }
+      }
 
       function esc(s) {
         return String(s || "")
@@ -164,20 +449,71 @@
         return lines.join("\n");
       }
 
-      var p = readParams();
+      var lookupForm = document.getElementById("lookupForm");
+      var emailInput = document.getElementById("emailInput");
+      var lookupError = document.getElementById("lookupError");
       var preview = document.getElementById("preview");
       var status = document.getElementById("status");
       var btn = document.getElementById("copyBtn");
+      var sigHtml = "";
+      var sigText = "";
 
-      if (!p.name || !p.email) {
-        preview.innerHTML = '<div class="warn">Open your personalized setup link (with #name=...&amp;email=...) to load your signature.</div>';
-        btn.disabled = true;
-        return;
+      function showError(msg) {
+        lookupError.textContent = msg;
+        lookupError.style.display = "block";
       }
 
-      var sigHtml = buildHtml(p);
-      var sigText = buildText(p);
-      preview.innerHTML = sigHtml;
+      function clearError() {
+        lookupError.textContent = "";
+        lookupError.style.display = "none";
+      }
+
+      function renderSignature(p) {
+        sigHtml = buildHtml(p);
+        sigText = buildText(p);
+        preview.innerHTML = sigHtml;
+        btn.disabled = false;
+        clearError();
+        status.textContent = "Signature loaded for " + p.name + ". Tap the blue button above to copy.";
+      }
+
+      function handleLookup(emailVal) {
+        var cleaned = String(emailVal || "").trim();
+        if (!cleaned) {
+          showError("Please enter your full firm email address.");
+          return;
+        }
+        var emp = findEmployee(cleaned);
+        if (!emp) {
+          sigHtml = "";
+          sigText = "";
+          btn.disabled = true;
+          status.textContent = "";
+          preview.innerHTML = '<div class="placeholder">Enter your firm email address above and tap <strong>Load My Signature</strong>.</div>';
+          showError("No signature found for that email address. Double-check the spelling or contact IT.");
+          return;
+        }
+        renderSignature({
+          name: (emp.name || "").trim(),
+          title: (emp.title_upper || "").trim().toUpperCase(),
+          ext: (emp.extension || "").trim(),
+          email: (emp.email || "").trim()
+        });
+      }
+
+      lookupForm.addEventListener("submit", function (evt) {
+        evt.preventDefault();
+        handleLookup(emailInput.value);
+      });
+
+      var initial = readParams();
+      if (initial.name && initial.email) {
+        emailInput.value = initial.email;
+        renderSignature(initial);
+      } else if (initial.email) {
+        emailInput.value = initial.email;
+        handleLookup(initial.email);
+      }
 
       function fallbackCopy() {
         var range = document.createRange();
@@ -191,6 +527,7 @@
       }
 
       btn.addEventListener("click", async function () {
+        if (!sigHtml) return;
         try {
           if (navigator.clipboard && window.ClipboardItem) {
             var item = new ClipboardItem({
@@ -198,14 +535,14 @@
               "text/plain": new Blob([sigText], { type: "text/plain" })
             });
             await navigator.clipboard.write([item]);
-            status.textContent = "Copied! Now open iPhone Outlook -> Settings -> Signature -> Paste.";
+            status.textContent = "Copied! Now open Outlook -> Settings -> Signature -> Paste.";
             return;
           }
         } catch (_e) {
           // Fall back to DOM selection copy
         }
         if (fallbackCopy()) {
-          status.textContent = "Copied! Now open iPhone Outlook -> Settings -> Signature -> Paste.";
+          status.textContent = "Copied! Now open Outlook -> Settings -> Signature -> Paste.";
         } else {
           status.textContent = "Please press and hold the signature below -> Select All -> Copy.";
         }
