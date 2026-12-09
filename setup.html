@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Email Signature Setup</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #f5f6f8;
+      color: #1a1a1a;
+      margin: 0;
+      padding: 20px 16px 40px;
+    }
+    .card {
+      max-width: 520px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+    }
+    h1 {
+      font-size: 19px;
+      margin: 0 0 8px;
+    }
+    p.sub {
+      font-size: 14px;
+      color: #4b5563;
+      margin: 0 0 16px;
+      line-height: 1.45;
+    }
+    button.copy-btn {
+      width: 100%;
+      background: #0f6cbd;
+      color: #ffffff;
+      border: 0;
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.copy-btn:active {
+      background: #0c5aa0;
+    }
+    .status {
+      margin-top: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #0f7b0f;
+      min-height: 20px;
+    }
+    .preview-box {
+      margin-top: 16px;
+      padding: 16px;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      background: #ffffff;
+      overflow-x: auto;
+    }
+    ol.steps {
+      margin: 18px 0 0;
+      padding-left: 20px;
+      font-size: 14px;
+      line-height: 1.55;
+      color: #374151;
+    }
+    ol.steps li {
+      margin-bottom: 6px;
+    }
+    .warn {
+      color: #b91c1c;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>iPhone Outlook Signature Setup</h1>
+    <p class="sub">Tap the button below to copy your formatted HTML signature (including both logos), then paste it into Outlook for iOS.</p>
+    <button id="copyBtn" class="copy-btn" type="button">Tap to Copy Signature for iPhone Outlook</button>
+    <div id="status" class="status"></div>
+    <div id="preview" class="preview-box"></div>
+    <ol class="steps">
+      <li>Open the <strong>Outlook</strong> app on your iPhone.</li>
+      <li>Tap your <strong>profile icon</strong> (top-left) &rarr; <strong>Settings</strong> (gear icon) &rarr; <strong>Signature</strong>.</li>
+      <li>Delete <em>"Get Outlook for iOS"</em>, tap inside the box &rarr; <strong>Paste</strong>, then tap the back arrow to save.</li>
+    </ol>
+  </div>
+
+  <script>
+    (function () {
+      var LOGO_URL = "https://brian-spektorlaw.github.io/email-assets/assets/logo.png";
+      var BADGES_URL = "https://brian-spektorlaw.github.io/email-assets/assets/badges.png";
+
+      function esc(s) {
+        return String(s || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function readParams() {
+        var raw = (window.location.hash || "").replace(/^#/, "");
+        if (!raw) raw = (window.location.search || "").replace(/^\?/, "");
+        var sp = new URLSearchParams(raw);
+        return {
+          name: (sp.get("name") || "").trim(),
+          title: (sp.get("title") || "").trim().toUpperCase(),
+          ext: (sp.get("ext") || "").trim(),
+          email: (sp.get("email") || "").trim()
+        };
+      }
+
+      function buildHtml(p) {
+        var phoneDisplay = p.ext ? "+1 (800) 318-8888 ext. " + p.ext : "+1 (800) 318-8888";
+        var extDigits = p.ext.replace(/[^0-9]/g, "");
+        var phoneHref = extDigits ? "tel:+18003188888," + extDigits : "tel:+18003188888";
+        var titleRow = p.title
+          ? '<tr><td width="274" style="font-family:\'Segoe UI\', Calibri, Arial, Helvetica, sans-serif; font-size:9pt; line-height:12.5pt; font-weight:normal; color:#000000; padding:0; max-width:274px;">' + esc(p.title) + '</td></tr>'
+          : "";
+
+        return (
+          '<table border="0" cellpadding="0" cellspacing="0" style="border-collapse:collapse; font-family:\'Segoe UI\', Calibri, Arial, Helvetica, sans-serif;">' +
+            '<tr>' +
+              '<td valign="middle" align="center" style="padding:0 14px 0 0; vertical-align:middle;">' +
+                '<img src="' + LOGO_URL + '" alt="Gregory Spektor &amp; Associates P.C." width="124" height="110" border="0" style="width:124px; height:110px; border:0; outline:none; text-decoration:none;">' +
+              '</td>' +
+              '<td valign="top" style="border-left:1.5pt solid #B29868; padding:0 0 0 14px; vertical-align:top; font-family:\'Segoe UI\', Calibri, Arial, Helvetica, sans-serif;">' +
+                '<table border="0" cellpadding="0" cellspacing="0" width="274" style="border-collapse:collapse; width:274px;">' +
+                  '<tr><td style="font-family:\'Segoe UI\', Calibri, Arial, Helvetica, sans-serif; font-size:12.5pt; line-height:15.5pt; font-weight:bold; color:#B29868; padding:0; white-space:nowrap;">Gregory Spektor &amp; Associates P.C.</td></tr>' +
+                  '<tr><td style="font-family:\'Segoe UI\', Calibri, Arial, Helvetica, sans-serif; font-size:12.5pt; line-height:15.5pt; font-weight:bold; color:#000000; padding:0; white-space:nowrap;">' + esc(p.name) + '</td></tr>' +
+                  titleRow +
+                  '<tr><td style="font-family:\'Segoe UI\', Calibri, Arial, Helvetica, sans-serif; font-size:9pt; line-height:12.5pt; font-weight:normal; color:#000000; padding:8px 0 0 0; white-space:nowrap;">5 Dakota Drive, Suite 300<br>Lake Success, New York 11042</td></tr>' +
+                  '<tr><td style="padding:8px 0 0 0;">' +
+                    '<table border="0" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">' +
+                      '<tr><td width="52" style="font-family:\'Segoe UI\', Calibri, Arial, Helvetica, sans-serif; font-size:9pt; line-height:12.5pt; font-weight:bold; color:#B29868; padding:0 8px 1px 0; white-space:nowrap;">Phone</td><td style="font-family:\'Segoe UI\', Calibri, Arial, Helvetica, sans-serif; font-size:9pt; line-height:12.5pt; font-weight:normal; color:#000000; padding:0 0 1px 0; white-space:nowrap;"><a href="' + phoneHref + '" style="color:#000000; text-decoration:none;"><span style="color:#000000; text-decoration:none;">' + esc(phoneDisplay) + '</span></a></td></tr>' +
+                      '<tr><td width="52" style="font-family:\'Segoe UI\', Calibri, Arial, Helvetica, sans-serif; font-size:9pt; line-height:12.5pt; font-weight:bold; color:#B29868; padding:0 8px 1px 0; white-space:nowrap;">Email</td><td style="font-family:\'Segoe UI\', Calibri, Arial, Helvetica, sans-serif; font-size:9pt; line-height:12.5pt; font-weight:normal; color:#000000; padding:0 0 1px 0; white-space:nowrap;"><a href="mailto:' + esc(p.email) + '" style="color:#000000; text-decoration:none;"><span style="color:#000000; text-decoration:none;">' + esc(p.email) + '</span></a></td></tr>' +
+                      '<tr><td width="52" style="font-family:\'Segoe UI\', Calibri, Arial, Helvetica, sans-serif; font-size:9pt; line-height:12.5pt; font-weight:bold; color:#B29868; padding:0 8px 0 0; white-space:nowrap;">Web</td><td style="font-family:\'Segoe UI\', Calibri, Arial, Helvetica, sans-serif; font-size:9pt; line-height:12.5pt; font-weight:normal; color:#000000; padding:0; white-space:nowrap;"><a href="https://www.crashinjury.com" style="color:#000000; text-decoration:none;"><span style="color:#000000; text-decoration:none;">www.crashinjury.com</span></a></td></tr>' +
+                    '</table>' +
+                  '</td></tr>' +
+                  '<tr><td style="font-family:\'Segoe UI\', Calibri, Arial, Helvetica, sans-serif; font-size:12pt; line-height:15pt; font-weight:bold; color:#FF3131; padding:8px 0 0 0; white-space:nowrap;">YOUR SERIOUS INJURY ATTORNEYS</td></tr>' +
+                '</table>' +
+              '</td>' +
+            '</tr>' +
+            '<tr>' +
+              '<td colspan="2" align="left" style="padding:10px 0 0 0;">' +
+                '<a href="https://www.crashinjury.com" style="text-decoration:none; border:0;"><img src="' + BADGES_URL + '" alt="The National Trial Lawyers Top 100 | Motor Vehicle Trial Lawyers Top 25 | American Institute of Trial Lawyers | Certified | Lawyers of Distinction" width="426" height="90" border="0" style="width:426px; height:90px; border:0; outline:none; text-decoration:none;"></a>' +
+              '</td>' +
+            '</tr>' +
+          '</table>'
+        );
+      }
+
+      function buildText(p) {
+        var lines = ["Gregory Spektor & Associates P.C.", p.name];
+        if (p.title) lines.push(p.title);
+        lines.push("", "5 Dakota Drive, Suite 300", "Lake Success, New York 11042", "");
+        lines.push("Phone:  " + (p.ext ? "+1 (800) 318-8888 ext. " + p.ext : "+1 (800) 318-8888"));
+        lines.push("Email:  " + p.email);
+        lines.push("Web:    www.crashinjury.com", "", "YOUR SERIOUS INJURY ATTORNEYS");
+        return lines.join("\n");
+      }
+
+      var p = readParams();
+      var preview = document.getElementById("preview");
+      var status = document.getElementById("status");
+      var btn = document.getElementById("copyBtn");
+
+      if (!p.name || !p.email) {
+        preview.innerHTML = '<div class="warn">Open your personalized setup link (with #name=...&amp;email=...) to load your signature.</div>';
+        btn.disabled = true;
+        return;
+      }
+
+      var sigHtml = buildHtml(p);
+      var sigText = buildText(p);
+      preview.innerHTML = sigHtml;
+
+      function fallbackCopy() {
+        var range = document.createRange();
+        range.selectNodeContents(preview);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        var ok = document.execCommand("copy");
+        sel.removeAllRanges();
+        return ok;
+      }
+
+      btn.addEventListener("click", async function () {
+        try {
+          if (navigator.clipboard && window.ClipboardItem) {
+            var item = new ClipboardItem({
+              "text/html": new Blob([sigHtml], { type: "text/html" }),
+              "text/plain": new Blob([sigText], { type: "text/plain" })
+            });
+            await navigator.clipboard.write([item]);
+            status.textContent = "Copied! Now open iPhone Outlook -> Settings -> Signature -> Paste.";
+            return;
+          }
+        } catch (_e) {
+          // Fall back to DOM selection copy
+        }
+        if (fallbackCopy()) {
+          status.textContent = "Copied! Now open iPhone Outlook -> Settings -> Signature -> Paste.";
+        } else {
+          status.textContent = "Please press and hold the signature below -> Select All -> Copy.";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
