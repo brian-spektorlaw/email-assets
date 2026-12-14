@@ -188,51 +188,53 @@ $titleBlock        <tr>
     }
   }
 
-  $emp = $null
-  if ($env:SPEKTOR_EMAIL) {
-    $emp = Find-EncryptedEmployee $env:SPEKTOR_EMAIL
-  } else {
-    $matchedMap = @{}
-    foreach ($acct in $OutlookAccounts) {
-      $cand = Find-EncryptedEmployee $acct.Email
-      if ($null -ne $cand) {
-        $canon = ([string]$cand.email).Trim().ToLowerInvariant()
-        if (-not $matchedMap.ContainsKey($canon)) { $matchedMap[$canon] = $cand }
+  $emps = New-Object System.Collections.Generic.List[object]
+  $seenEmails = @{}
+  function Add-ResolvedEmail([string]$addr) {
+    $cand = Find-EncryptedEmployee $addr
+    if ($null -ne $cand) {
+      $canon = ([string]$cand.email).Trim().ToLowerInvariant()
+      if (-not $seenEmails.ContainsKey($canon)) {
+        $seenEmails[$canon] = $true
+        $emps.Add($cand)
       }
-    }
-    if ($matchedMap.Count -eq 1) {
-      $emp = @($matchedMap.Values)[0]
-    } else {
-      $entered = Read-Host 'Enter firm email address'
-      $emp = Find-EncryptedEmployee $entered
     }
   }
 
-  if ($null -eq $emp) {
+  $explicit = if ($env:SPEKTOR_EMAILS) { $env:SPEKTOR_EMAILS } elseif ($env:SPEKTOR_EMAIL) { $env:SPEKTOR_EMAIL } else { '' }
+  if ($explicit) {
+    foreach ($part in ($explicit -split '[,;\s]+')) {
+      if ($part.Trim()) { Add-ResolvedEmail $part.Trim() }
+    }
+  } else {
+    $winUserLower = ([string]$env:USERNAME).Trim().ToLowerInvariant()
+    $orderedAccts = @($OutlookAccounts | Sort-Object {
+      $prefix = ($_.Email.Split('@')[0]).Trim().ToLowerInvariant()
+      if ($prefix -eq $winUserLower -or ($winUserLower.Length -gt 0 -and $winUserLower.StartsWith($prefix))) { 0 } else { 1 }
+    })
+    foreach ($acct in $orderedAccts) { Add-ResolvedEmail $acct.Email }
+    if ($emps.Count -eq 0) {
+      $entered = Read-Host 'Enter firm email address (or comma-separated emails)'
+      foreach ($part in ($entered -split '[,;\s]+')) {
+        if ($part.Trim()) { Add-ResolvedEmail $part.Trim() }
+      }
+    }
+  }
+
+  if ($emps.Count -eq 0) {
     Write-Host 'ERROR: No matching employee found in firm roster. Double-check the email spelling.' -ForegroundColor Red
     return
   }
 
   if ($env:SPEKTOR_DRY_RUN -eq '1') {
-    Write-Output ("DRY_RUN_OK: {0} <{1}> | {2} | ext={3}" -f $emp.name, $emp.email, $emp.title_upper, $emp.extension)
+    $summary = ($emps | ForEach-Object { "{0} <{1}>" -f $_.name, $_.email }) -join '; '
+    Write-Output ("DRY_RUN_OK: {0}" -f $summary)
     return
   }
 
   $SigDir = Join-Path $env:APPDATA 'Microsoft\Signatures'
   New-Item -ItemType Directory -Force -Path $SigDir | Out-Null
   $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-  $htm = Build-Html $emp
-  $txt = Build-Txt $emp
-  $rtf = Build-Rtf $emp
-  $emailClean = ([string]$emp.email).Trim()
-
-  foreach ($baseName in @($SigName, "$SigName ($emailClean)")) {
-    $legacy = Join-Path $SigDir ($baseName + '_files')
-    if (Test-Path $legacy) { Remove-Item -Path $legacy -Recurse -Force -ErrorAction SilentlyContinue }
-    [System.IO.File]::WriteAllText((Join-Path $SigDir "$baseName.htm"), $htm, $Utf8NoBom)
-    [System.IO.File]::WriteAllText((Join-Path $SigDir "$baseName.txt"), $txt, $Utf8NoBom)
-    [System.IO.File]::WriteAllText((Join-Path $SigDir "$baseName.rtf"), $rtf, [System.Text.Encoding]::ASCII)
-  }
 
   $SetupPath = 'HKCU:\Software\Microsoft\Office\16.0\Outlook\Setup'
   $MailSettingsPath = 'HKCU:\Software\Microsoft\Office\16.0\Common\MailSettings'
@@ -243,20 +245,49 @@ $titleBlock        <tr>
   }
   Set-ItemProperty -Path $SetupPath -Name 'DisableRoamingSignatures' -Value 1 -Type DWord
   Set-ItemProperty -Path $SetupPath -Name 'DisableRoamingSignaturesTemporaryToggle' -Value 1 -Type DWord
-  Set-ItemProperty -Path $MailSettingsPath -Name 'NewSignature' -Value $SigName -Type String
-  Set-ItemProperty -Path $MailSettingsPath -Name 'ReplySignature' -Value $SigName -Type String
   Set-ItemProperty -Path $MailOptionsPath -Name 'Send Pictures With Document' -Value 0 -Type DWord
   Set-ItemProperty -Path $TrustedZonePath -Name 'https' -Value 2 -Type DWord
 
-  $updatedAccts = 0
-  foreach ($acct in $OutlookAccounts) {
-    if ($acct.Email.ToLowerInvariant() -eq $emailClean.ToLowerInvariant()) {
-      Set-ItemProperty -Path $acct.Path -Name 'New Signature' -Value $SigName -Type String
-      Set-ItemProperty -Path $acct.Path -Name 'Reply Signature' -Value $SigName -Type String
-      Set-ItemProperty -Path $acct.Path -Name 'Reply-Forward Signature' -Value $SigName -Type String
-      $updatedAccts++
+  $primary = $emps[0]
+  $primarySafe = (([string]$primary.name) -replace '[<>:"/\\|?*]+', ' ').Trim()
+  $primarySigLabel = if ($emps.Count -gt 1) { "$SigName - $primarySafe" } else { $SigName }
+  Set-ItemProperty -Path $MailSettingsPath -Name 'NewSignature' -Value $primarySigLabel -Type String
+  Set-ItemProperty -Path $MailSettingsPath -Name 'ReplySignature' -Value $primarySigLabel -Type String
+
+  for ($i = 0; $i -lt $emps.Count; $i++) {
+    $emp = $emps[$i]
+    $htm = Build-Html $emp
+    $txt = Build-Txt $emp
+    $rtf = Build-Rtf $emp
+    $emailClean = ([string]$emp.email).Trim()
+    $safeName = (([string]$emp.name) -replace '[<>:"/\\|?*]+', ' ').Trim()
+    $namedSig = if ($emps.Count -gt 1) { "$SigName - $safeName" } else { $SigName }
+
+    $writeNames = New-Object System.Collections.Generic.List[string]
+    $writeNames.Add($namedSig)
+    $writeNames.Add("$SigName ($emailClean)")
+    if ($i -eq 0 -and -not $writeNames.Contains($SigName)) { $writeNames.Add($SigName) }
+
+    foreach ($baseName in $writeNames) {
+      $legacy = Join-Path $SigDir ($baseName + '_files')
+      if (Test-Path $legacy) { Remove-Item -Path $legacy -Recurse -Force -ErrorAction SilentlyContinue }
+      [System.IO.File]::WriteAllText((Join-Path $SigDir "$baseName.htm"), $htm, $Utf8NoBom)
+      [System.IO.File]::WriteAllText((Join-Path $SigDir "$baseName.txt"), $txt, $Utf8NoBom)
+      [System.IO.File]::WriteAllText((Join-Path $SigDir "$baseName.rtf"), $rtf, [System.Text.Encoding]::ASCII)
     }
+
+    $updatedAccts = 0
+    foreach ($acct in $OutlookAccounts) {
+      if ($acct.Email.ToLowerInvariant() -eq $emailClean.ToLowerInvariant()) {
+        Set-ItemProperty -Path $acct.Path -Name 'New Signature' -Value $namedSig -Type String
+        Set-ItemProperty -Path $acct.Path -Name 'Reply Signature' -Value $namedSig -Type String
+        Set-ItemProperty -Path $acct.Path -Name 'Reply-Forward Signature' -Value $namedSig -Type String
+        $updatedAccts++
+      }
+    }
+    Write-Host ("SUCCESS: Installed '{0}' for {1} <{2}> (Bound Outlook accounts: {3})" -f $namedSig, $emp.name, $emailClean, $updatedAccts) -ForegroundColor Green
   }
 
-  Write-Host ("SUCCESS: Installed SpektorSignature for {0} <{1}> (Updated Outlook account keys: {2}). Close and reopen Classic Outlook!" -f $emp.name, $emailClean, $updatedAccts) -ForegroundColor Green
+  Remove-Item Env:SPEKTOR_EMAILS, Env:SPEKTOR_EMAIL -ErrorAction SilentlyContinue
+  Write-Host 'Done! Completely close and reopen Classic Outlook to see your updated signature(s).' -ForegroundColor Cyan
 }
