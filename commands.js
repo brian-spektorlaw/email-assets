@@ -253,7 +253,172 @@ function findEmployee(emailAddress) {
   }
 }
 
-function buildSignatureHtml(emp) {
+let cachedLogoB64 = null;
+let cachedBadgesB64 = null;
+
+function arrayBufferToBase64(buf) {
+  const bytes = new Uint8Array(buf);
+  const chunkSize = 8192;
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
+    binary += String.fromCharCode.apply(null, slice);
+  }
+  return btoa(binary);
+}
+
+function fetchImageBase64(url, cachedVal, setCached, callback) {
+  if (cachedVal) {
+    callback(cachedVal);
+    return;
+  }
+  if (typeof fetch !== "function" || typeof btoa !== "function") {
+    callback(null);
+    return;
+  }
+  let finished = false;
+  function done(val) {
+    if (finished) return;
+    finished = true;
+    callback(val);
+  }
+  let timer = null;
+  let fetchOpts = {};
+  if (typeof AbortController === "function") {
+    const ctrl = new AbortController();
+    fetchOpts.signal = ctrl.signal;
+    timer = setTimeout(function () {
+      try {
+        ctrl.abort();
+      } catch (_e) {}
+      done(null);
+    }, 4000);
+  } else {
+    timer = setTimeout(function () {
+      done(null);
+    }, 4000);
+  }
+  try {
+    fetch(url, fetchOpts)
+      .then(function (res) {
+        if (!res || !res.ok) throw new Error("HTTP error");
+        return res.arrayBuffer();
+      })
+      .then(function (buf) {
+        if (timer) clearTimeout(timer);
+        const b64 = arrayBufferToBase64(buf);
+        setCached(b64);
+        done(b64);
+      })
+      .catch(function () {
+        if (timer) clearTimeout(timer);
+        done(null);
+      });
+  } catch (_err) {
+    if (timer) clearTimeout(timer);
+    done(null);
+  }
+}
+
+function prepareSignatureImages(item, callback) {
+  const fallbackLogo = HOST_BASE_URL + "/assets/logo.png";
+  const fallbackBadges = HOST_BASE_URL + "/assets/badges.png";
+  if (
+    !item ||
+    typeof item.addFileAttachmentFromBase64Async !== "function" ||
+    typeof fetch !== "function"
+  ) {
+    callback(fallbackLogo, fallbackBadges);
+    return;
+  }
+
+  let logoB64 = null;
+  let badgesB64 = null;
+  let pending = 2;
+
+  function onFetched() {
+    pending--;
+    if (pending > 0) return;
+
+    let logoSrc = fallbackLogo;
+    let badgesSrc = fallbackBadges;
+
+    function attachBadges() {
+      if (!badgesB64) {
+        callback(logoSrc, badgesSrc);
+        return;
+      }
+      try {
+        item.addFileAttachmentFromBase64Async(
+          badgesB64,
+          "badges.png",
+          { isInline: true },
+          function (res) {
+            if (
+              res &&
+              Office.AsyncResultStatus &&
+              res.status === Office.AsyncResultStatus.Succeeded
+            ) {
+              badgesSrc = "cid:badges.png";
+            }
+            callback(logoSrc, badgesSrc);
+          }
+        );
+      } catch (_e) {
+        callback(logoSrc, badgesSrc);
+      }
+    }
+
+    if (!logoB64) {
+      attachBadges();
+      return;
+    }
+    try {
+      item.addFileAttachmentFromBase64Async(
+        logoB64,
+        "logo.png",
+        { isInline: true },
+        function (res) {
+          if (
+            res &&
+            Office.AsyncResultStatus &&
+            res.status === Office.AsyncResultStatus.Succeeded
+          ) {
+            logoSrc = "cid:logo.png";
+          }
+          attachBadges();
+        }
+      );
+    } catch (_e) {
+      attachBadges();
+    }
+  }
+
+  fetchImageBase64(
+    fallbackLogo,
+    cachedLogoB64,
+    function (val) {
+      cachedLogoB64 = val;
+    },
+    function (val) {
+      logoB64 = val;
+      onFetched();
+    }
+  );
+  fetchImageBase64(
+    fallbackBadges,
+    cachedBadgesB64,
+    function (val) {
+      cachedBadgesB64 = val;
+    },
+    function (val) {
+      badgesB64 = val;
+      onFetched();
+    }
+  );
+}
+
+function buildSignatureHtml(emp, logoSrc, badgesSrc) {
   const nameEsc = escapeHtml(emp.name);
   const titleUpper = (emp.title_upper || "").trim();
   const titleEsc = escapeHtml(titleUpper);
@@ -271,8 +436,8 @@ function buildSignatureHtml(emp) {
       "</td></tr>"
     : "";
 
-  const logoUrl = HOST_BASE_URL + "/assets/logo.png";
-  const badgesUrl = HOST_BASE_URL + "/assets/badges.png";
+  const logoUrl = logoSrc || HOST_BASE_URL + "/assets/logo.png";
+  const badgesUrl = badgesSrc || HOST_BASE_URL + "/assets/badges.png";
 
   return (
     '<table border="0" cellpadding="0" cellspacing="0" style="border-collapse:collapse; mso-table-lspace:0pt; mso-table-rspace:0pt; font-family:\'Segoe UI\', Calibri, Arial, Helvetica, sans-serif;">' +
@@ -306,65 +471,126 @@ function buildSignatureHtml(emp) {
   );
 }
 
-function applySignature(sigHtml, event) {
+function applySignature(sigHtml, finish) {
   try {
     const body = Office.context.mailbox.item.body;
     body.setSignatureAsync(
       sigHtml,
       { coercionType: Office.CoercionType.Html },
       function () {
-        event.completed();
+        finish();
       }
     );
   } catch (_err) {
-    event.completed();
+    finish();
   }
 }
 
-function onNewMessageComposeHandler(event) {
-  try {
-    const userEmail =
-      Office.context &&
+function resolveSenderEmail(item, callback) {
+  const profileEmail =
+    (Office.context &&
       Office.context.mailbox &&
       Office.context.mailbox.userProfile &&
-      Office.context.mailbox.userProfile.emailAddress;
-
-    const emp = findEmployee(userEmail);
-    if (!emp) {
-      event.completed();
-      return;
-    }
-
-    const sigHtml = buildSignatureHtml(emp);
-    const body = Office.context.mailbox.item && Office.context.mailbox.item.body;
-    if (!body || typeof body.setSignatureAsync !== "function") {
-      event.completed();
-      return;
-    }
-
-    if (typeof body.disableClientSignatureAsync === "function") {
-      body.disableClientSignatureAsync(function () {
-        applySignature(sigHtml, event);
+      Office.context.mailbox.userProfile.emailAddress) ||
+    "";
+  if (item && item.from && typeof item.from.getAsync === "function") {
+    try {
+      item.from.getAsync(function (res) {
+        const fromEmail =
+          res &&
+          Office.AsyncResultStatus &&
+          res.status === Office.AsyncResultStatus.Succeeded &&
+          res.value &&
+          res.value.emailAddress
+            ? res.value.emailAddress
+            : "";
+        callback(fromEmail, profileEmail);
       });
-    } else {
-      applySignature(sigHtml, event);
-    }
-  } catch (_err) {
-    event.completed();
+      return;
+    } catch (_err) {}
   }
+  callback("", profileEmail);
+}
+
+function onNewMessageComposeHandler(event) {
+  let completed = false;
+  let watchdog = null;
+  function finish() {
+    if (completed) return;
+    completed = true;
+    if (watchdog) {
+      clearTimeout(watchdog);
+      watchdog = null;
+    }
+    try {
+      if (event && typeof event.completed === "function") {
+        event.completed();
+      }
+    } catch (_e) {}
+  }
+  watchdog = setTimeout(finish, 12000);
+
+  try {
+    const item = Office.context && Office.context.mailbox && Office.context.mailbox.item;
+    const body = item && item.body;
+    if (!item || !body || typeof body.setSignatureAsync !== "function") {
+      finish();
+      return;
+    }
+
+    resolveSenderEmail(item, function (fromEmail, profileEmail) {
+      try {
+        const emp = findEmployee(fromEmail) || findEmployee(profileEmail);
+        if (!emp) {
+          finish();
+          return;
+        }
+
+        function proceedWithImages() {
+          prepareSignatureImages(item, function (logoSrc, badgesSrc) {
+            const sigHtml = buildSignatureHtml(emp, logoSrc, badgesSrc);
+            applySignature(sigHtml, finish);
+          });
+        }
+
+        if (typeof item.disableClientSignatureAsync === "function") {
+          item.disableClientSignatureAsync(function () {
+            proceedWithImages();
+          });
+        } else if (typeof body.disableClientSignatureAsync === "function") {
+          body.disableClientSignatureAsync(function () {
+            proceedWithImages();
+          });
+        } else {
+          proceedWithImages();
+        }
+      } catch (_innerErr) {
+        finish();
+      }
+    });
+  } catch (_err) {
+    finish();
+  }
+}
+
+function insertSignatureCommand(event) {
+  onNewMessageComposeHandler(event);
 }
 
 if (typeof Office !== "undefined" && Office.onReady) {
   Office.onReady(function () {
     if (Office.actions && typeof Office.actions.associate === "function") {
       Office.actions.associate("onNewMessageComposeHandler", onNewMessageComposeHandler);
+      Office.actions.associate("insertSignatureCommand", insertSignatureCommand);
     }
   });
 }
 
 if (typeof globalThis !== "undefined") {
   globalThis.onNewMessageComposeHandler = onNewMessageComposeHandler;
+  globalThis.insertSignatureCommand = insertSignatureCommand;
 }
 if (typeof self !== "undefined") {
   self.onNewMessageComposeHandler = onNewMessageComposeHandler;
+  self.insertSignatureCommand = insertSignatureCommand;
 }
